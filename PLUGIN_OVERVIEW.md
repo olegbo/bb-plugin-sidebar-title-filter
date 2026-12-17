@@ -4,7 +4,9 @@ Type part of a title in the field above the standard BB chat list. Matching acti
 
 ## How it works
 
-Matching ignores letter case and uses the titles shown in BB. Click a result to open the chat. Press Escape in the search field or click the clear button to bring back the regular list.
+Matching ignores letter case and uses the titles shown in BB. Exact matches appear first. Queries of four characters or more can match with one typo. From eight characters, they can match with two. For example, searching for `logni` can find a chat titled “Fix login redirect.”
+
+Click a result to open the chat. Press Escape in the search field or click the clear button to bring back the regular list.
 
 ## Requirements
 

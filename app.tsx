@@ -10,6 +10,7 @@ import {
   useBbNavigate,
 } from "@get-bb/plugin-sdk/app";
 import "./app.css";
+import { createTitleMatcher, normalizeTitle } from "./title-search";
 
 const nativeListSelector =
   '[data-sidebar="content"] > [data-bb-plugin-root][data-bb-plugin="thread-list"]';
@@ -39,15 +40,17 @@ function Results({ query, clear }: { query: string; clear: () => void }) {
   if (status === "loading") return <p role="status">{labels.loading}</p>;
   if (status === "error") return <p role="status">{labels.error}</p>;
 
-  const matches = threads.filter(
-    (thread) => !thread.isHidden && !thread.isArchived &&
-      thread.displayTitle.toLocaleLowerCase().includes(query),
-  );
+  const matchTitle = createTitleMatcher(query);
+  const matches = threads
+    .filter((thread) => !thread.isHidden && !thread.isArchived)
+    .map((thread) => ({ thread, distance: matchTitle(thread.displayTitle) }))
+    .filter(({ distance }) => Number.isFinite(distance))
+    .sort((a, b) => a.distance - b.distance);
   const providersById = new Map(providers.map((provider) => [provider.id, provider]));
 
   return matches.length ? (
     <ul>
-      {matches.map((thread) => {
+      {matches.map(({ thread }) => {
         const provider = providersById.get(thread.providerId);
         return (
           <li className="sidebar-title-filter-row" key={thread.id}>
@@ -91,7 +94,7 @@ function SearchField({ mount }: { mount: SearchMount }) {
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const savedScroll = useRef(0);
-  const query = value.trim().toLocaleLowerCase();
+  const query = normalizeTitle(value.trim());
   const searching = query !== "";
 
   useLayoutEffect(() => {
