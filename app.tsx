@@ -12,6 +12,13 @@ const nativeListSelector =
 
 let nextMountId = 0;
 
+interface SearchMount {
+  id: number;
+  scrollArea: HTMLElement;
+  field: HTMLElement;
+  results: HTMLElement;
+}
+
 const labels = navigator.language.startsWith("ru")
   ? { search: "Поиск по названиям чатов", clear: "Очистить поиск", empty: "Чаты не найдены", loading: "Загрузка чатов…", error: "Не удалось загрузить чаты" }
   : { search: "Filter chats by title", clear: "Clear search", empty: "No matching chats", loading: "Loading chats…", error: "Could not load chats" };
@@ -49,7 +56,7 @@ function Results({ query, clear }: { query: string; clear: () => void }) {
   ) : <p role="status">{labels.empty}</p>;
 }
 
-function SearchField({ target }: { target: HTMLElement }) {
+function SearchField({ mount }: { mount: SearchMount }) {
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const savedScroll = useRef(0);
@@ -57,75 +64,90 @@ function SearchField({ target }: { target: HTMLElement }) {
   const searching = query !== "";
 
   useLayoutEffect(() => {
-    const scrollArea = target.parentElement;
-    if (!searching || !scrollArea) return;
+    if (!searching) return;
+    const { scrollArea } = mount;
     scrollArea.scrollTop = 0;
     return () => {
       scrollArea.scrollTop = savedScroll.current;
     };
-  }, [searching, target]);
+  }, [searching, mount]);
 
   function updateValue(value: string) {
-    if (!searching && value.trim()) savedScroll.current = target.parentElement?.scrollTop ?? 0;
+    if (!searching && value.trim()) savedScroll.current = mount.scrollArea.scrollTop;
     setValue(value);
   }
 
-  return (
-    <div className="sidebar-title-filter" data-searching={searching || undefined}>
-      <div className="sidebar-title-filter-field" role="search">
-        <input
-          ref={input}
-          type="search"
-          aria-label={labels.search}
-          placeholder={labels.search}
-          value={value}
-          onChange={(event) => updateValue(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !value || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            event.stopPropagation();
-            updateValue("");
-          }}
-        />
-        {value && (
-          <button type="button" aria-label={labels.clear} onClick={() => {
-            updateValue("");
-            input.current?.focus();
-          }}>×</button>
-        )}
-      </div>
-      {searching && <Results query={query} clear={() => updateValue("")} />}
-    </div>
-  );
+  return <>
+    {createPortal(
+      <div className="sidebar-title-filter">
+        <div className="sidebar-title-filter-field" role="search">
+          <input
+            ref={input}
+            type="search"
+            aria-label={labels.search}
+            placeholder={labels.search}
+            value={value}
+            onChange={(event) => updateValue(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || !value || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              updateValue("");
+            }}
+          />
+          {value && (
+            <button type="button" aria-label={labels.clear} onClick={() => {
+              updateValue("");
+              input.current?.focus();
+            }}>×</button>
+          )}
+        </div>
+      </div>,
+      mount.field,
+    )}
+    {searching && createPortal(
+      <div className="sidebar-title-filter">
+        <Results query={query} clear={() => updateValue("")} />
+      </div>,
+      mount.results,
+    )}
+  </>;
 }
 
 function SidebarFilter() {
-  const [mounts, setMounts] = useState<ReadonlyMap<Element, HTMLElement>>(new Map());
+  const [mounts, setMounts] = useState<readonly SearchMount[]>([]);
 
   useLayoutEffect(() => {
-    const targets = new Map<Element, HTMLElement>();
+    const targets = new Map<Element, SearchMount>();
     let pendingFrame = 0;
 
     function sync() {
       pendingFrame = 0;
       const lists = document.querySelectorAll(nativeListSelector);
       let changed = false;
-      for (const [list, target] of targets) {
-        if (list.matches(nativeListSelector) && list.isConnected && target.nextSibling === list) continue;
-        target.remove();
+      for (const [list, mount] of targets) {
+        if (list.isConnected && list.parentElement === mount.scrollArea &&
+          mount.field.nextElementSibling === mount.scrollArea &&
+          mount.results.nextElementSibling === list) continue;
+        mount.field.remove();
+        mount.results.remove();
         targets.delete(list);
         changed = true;
       }
       for (const list of Array.from(lists)) {
         if (targets.has(list)) continue;
-        const target = document.createElement("div");
-        target.className = "sidebar-title-filter-mount";
-        target.dataset.filterMountId = String(nextMountId++);
-        list.before(target);
-        targets.set(list, target);
+        const scrollArea = list.parentElement;
+        if (!scrollArea) continue;
+        const field = document.createElement("div");
+        field.className = "sidebar-title-filter-header";
+        const results = document.createElement("div");
+        results.className = "sidebar-title-filter-results";
+        scrollArea.before(field);
+        list.before(results);
+        targets.set(list, { id: nextMountId++, scrollArea, field, results });
         changed = true;
       }
-      if (changed) setMounts(new Map(targets));
+      if (changed) setMounts(Array.from(targets.values()));
     }
 
     const observer = new MutationObserver(() => {
@@ -136,13 +158,14 @@ function SidebarFilter() {
     return () => {
       observer.disconnect();
       cancelAnimationFrame(pendingFrame);
-      for (const target of targets.values()) target.remove();
+      for (const mount of targets.values()) {
+        mount.field.remove();
+        mount.results.remove();
+      }
     };
   }, []);
 
-  return Array.from(mounts.values(), (target) =>
-    createPortal(<SearchField target={target} />, target, target.dataset.filterMountId),
-  );
+  return mounts.map((mount) => <SearchField key={mount.id} mount={mount} />);
 }
 
 export default definePluginApp((app) => {
