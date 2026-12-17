@@ -29,8 +29,13 @@
 .sidebar-title-filter-field input {
   width: 100%;
   min-width: 0;
+  font-size: inherit;
   padding: 0.35rem 0.5rem;
   outline: none;
+}
+
+.sidebar-title-filter-field input[data-apple-mobile] {
+  font-size: max(16px, 1em);
 }
 
 .sidebar-title-filter-field input::-webkit-search-cancel-button {
@@ -48,16 +53,50 @@
   margin-top: 0.25rem;
 }
 
-.sidebar-title-filter li a {
-  display: block;
-  padding: 0.375rem 0.5rem;
+.sidebar-title-filter-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--bb-sidebar-row-height, 1.75rem);
+  padding-inline: 0.5rem;
+  border-radius: 0.375rem;
+  font-size: var(--text-sm, 0.875rem);
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  .sidebar-title-filter-row {
+    min-height: var(--bb-sidebar-row-height-coarse, 2.25rem);
+  }
+}
+
+.sidebar-title-filter-row a {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.sidebar-title-filter-title-group {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-title-filter-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: 0.375rem;
 }
 
-.sidebar-title-filter li a:is(:hover, :focus-visible),
+.sidebar-title-filter-provider {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+  margin-inline-end: 0.5rem;
+}
+
+.sidebar-title-filter-row:is(:hover, :focus-within),
 .sidebar-title-filter-field button:hover {
   background: var(--sidebar-accent);
   color: var(--sidebar-accent-foreground);

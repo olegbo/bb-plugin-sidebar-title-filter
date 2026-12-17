@@ -2,13 +2,22 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   definePluginApp,
+  experimental_ProviderIcon as ProviderIcon,
+  experimental_ThreadStatusGlyph as ThreadStatusGlyph,
+  experimental_useProviders,
   experimental_useSidebarThreads,
+  ThreadTitle,
   useBbNavigate,
 } from "@get-bb/plugin-sdk/app";
 import "./app.css";
 
 const nativeListSelector =
   '[data-sidebar="content"] > [data-bb-plugin-root][data-bb-plugin="thread-list"]';
+
+// iPadOS can advertise a Mac user agent when using desktop websites.
+const isAppleMobile =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);
 
 let nextMountId = 0;
 
@@ -25,6 +34,7 @@ const labels = navigator.language.startsWith("ru")
 
 function Results({ query, clear }: { query: string; clear: () => void }) {
   const { threads, status } = experimental_useSidebarThreads();
+  const { providers } = experimental_useProviders();
   const navigate = useBbNavigate();
   if (status === "loading") return <p role="status">{labels.loading}</p>;
   if (status === "error") return <p role="status">{labels.error}</p>;
@@ -33,25 +43,46 @@ function Results({ query, clear }: { query: string; clear: () => void }) {
     (thread) => !thread.isHidden && !thread.isArchived &&
       thread.displayTitle.toLocaleLowerCase().includes(query),
   );
+  const providersById = new Map(providers.map((provider) => [provider.id, provider]));
 
   return matches.length ? (
     <ul>
-      {matches.map((thread) => (
-        <li key={thread.id}>
-          <a
-            href={thread.href}
-            title={thread.displayTitle}
-            onClick={(event) => {
-              if (event.button !== 0 || event.altKey || event.shiftKey) return;
-              event.preventDefault();
-              navigate.toThread(thread.id, { split: event.metaKey || event.ctrlKey });
-              clear();
-            }}
-          >
-            {thread.displayTitle}
-          </a>
-        </li>
-      ))}
+      {matches.map((thread) => {
+        const provider = providersById.get(thread.providerId);
+        return (
+          <li className="sidebar-title-filter-row" key={thread.id}>
+            <a
+              href={thread.href}
+              aria-label={thread.displayTitle}
+              title={thread.displayTitle}
+              data-sidebar-thread-id={thread.id}
+              data-sidebar-thread-shortcut-target=""
+              onClick={(event) => {
+                if (event.button !== 0 || event.altKey || event.shiftKey) return;
+                event.preventDefault();
+                navigate.toThread(thread.id, { split: event.metaKey || event.ctrlKey });
+                clear();
+              }}
+            />
+            {/* Project Title Prefix attaches its icon before this title group. */}
+            <span className="contents" aria-hidden="true">
+              <span className="sidebar-title-filter-title-group">
+                {provider && (
+                  <ProviderIcon
+                    providerKind="agent"
+                    provider={provider}
+                    className="sidebar-title-filter-provider"
+                  />
+                )}
+                <span className="sidebar-title-filter-title" title={thread.displayTitle}>
+                  <ThreadTitle threadId={thread.id} />
+                </span>
+              </span>
+            </span>
+            <ThreadStatusGlyph indicator={thread.indicator} />
+          </li>
+        );
+      })}
     </ul>
   ) : <p role="status">{labels.empty}</p>;
 }
@@ -84,6 +115,7 @@ function SearchField({ mount }: { mount: SearchMount }) {
           <input
             ref={input}
             type="search"
+            data-apple-mobile={isAppleMobile || undefined}
             aria-label={labels.search}
             placeholder={labels.search}
             value={value}
