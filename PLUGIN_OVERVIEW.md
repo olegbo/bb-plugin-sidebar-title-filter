@@ -1,6 +1,6 @@
 ## Find a chat from the sidebar
 
-Type part of a title in the field above the standard BB chat list. Matching active chats appear as you type, including chats you would otherwise need to scroll to reach. If you put a project name in your chat titles, you can search for that name in the same field.
+Scroll to the top of the standard BB chat list to reveal the search field. Type part of a title to find matching active chats, including ones farther down the list. If your chat titles include a project name, you can search for that name too.
 
 ## How it works
 

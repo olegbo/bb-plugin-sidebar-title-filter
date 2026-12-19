@@ -92,10 +92,19 @@ function Results({ query, clear }: { query: string; clear: () => void }) {
 
 function SearchField({ mount }: { mount: SearchMount }) {
   const [value, setValue] = useState("");
+  const [atTop, setAtTop] = useState(() => mount.scrollArea.scrollTop <= 0);
   const input = useRef<HTMLInputElement>(null);
   const savedScroll = useRef(0);
   const query = normalizeTitle(value.trim());
   const searching = query !== "";
+
+  useLayoutEffect(() => {
+    const { scrollArea } = mount;
+    const syncVisibility = () => setAtTop(scrollArea.scrollTop <= 0);
+    scrollArea.addEventListener("scroll", syncVisibility, { passive: true });
+    syncVisibility();
+    return () => scrollArea.removeEventListener("scroll", syncVisibility);
+  }, [mount]);
 
   useLayoutEffect(() => {
     if (!searching) return;
@@ -113,29 +122,33 @@ function SearchField({ mount }: { mount: SearchMount }) {
 
   return <>
     {createPortal(
-      <div className="sidebar-title-filter">
-        <div className="sidebar-title-filter-field" role="search">
-          <input
-            ref={input}
-            type="search"
-            data-apple-mobile={isAppleMobile || undefined}
-            aria-label={labels.search}
-            placeholder={labels.search}
-            value={value}
-            onChange={(event) => updateValue(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || !value || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              event.stopPropagation();
-              updateValue("");
-            }}
-          />
-          {value && (
-            <button type="button" aria-label={labels.clear} onClick={() => {
-              updateValue("");
-              input.current?.focus();
-            }}>×</button>
-          )}
+      <div className="sidebar-title-filter-reveal" data-expanded={atTop} inert={!atTop}>
+        <div className="sidebar-title-filter-reveal-content">
+          <div className="sidebar-title-filter">
+            <div className="sidebar-title-filter-field" role="search">
+              <input
+                ref={input}
+                type="search"
+                data-apple-mobile={isAppleMobile || undefined}
+                aria-label={labels.search}
+                placeholder={labels.search}
+                value={value}
+                onChange={(event) => updateValue(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !value || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  updateValue("");
+                }}
+              />
+              {value && (
+                <button type="button" aria-label={labels.clear} onClick={() => {
+                  updateValue("");
+                  input.current?.focus();
+                }}>×</button>
+              )}
+            </div>
+          </div>
         </div>
       </div>,
       mount.field,

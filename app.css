@@ -3,6 +3,29 @@
   background: var(--sidebar);
 }
 
+.sidebar-title-filter-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 180ms ease, opacity 180ms ease;
+}
+
+.sidebar-title-filter-reveal[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.sidebar-title-filter-reveal-content {
+  min-height: 0;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-title-filter-reveal {
+    transition: none;
+  }
+}
+
 .sidebar-title-filter-results:empty,
 .sidebar-title-filter-results:not(:empty) + [data-bb-plugin="thread-list"] {
   display: none;
